@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0a1622" />
+<title>Isle 32 — Watercolour Islands: Painted Palms, Mangroves &amp; Storm Seas</title>
+<!--
+	Tidewater Islands + Kelp.
+	The sea, boat, shoreline waves, sky, sun and lighting are from Tidewater
+	(https://github.com/dgreenheck/tidewater), MIT licensed, Copyright (c) 2026
+	DRG Software Solutions LLC (see the licence text in the isle1 repository).
+	The waves: the open sea is sea1's storm sea (github.com/youssef22karam/sea1) as Gerstner trains, the surf
+	is Tidewater's shore waves (github.com/youssef22karam/water) — see README.md and src/isle/water/SeaState.js.
+	The island generator (terrain, rivers, lakes, wetlands) is island29's.
+	The underwater forest (weeds, fish, crabs, floor, light) is the kelp3 project.
+	The land plants and the grass are watercolour paper-cuts: untextured low-poly models under one cel-shaded
+	material (src/isle/vegetation/Watercolor*.js) — see README.md.
+-->
+<style>
+	html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a1622; }
+	#app, #app canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+	body { font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8f2f8; }
+
+	#loader { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+		background: radial-gradient(120% 100% at 50% 20%, #14324a 0%, #0a1622 70%); text-align: center; padding: 24px; }
+	#loader .brand { font-size: 30px; font-weight: 700; letter-spacing: 0.28em; text-indent: 0.28em; }
+	#loader .tag { font-size: 13px; color: #9fc3d8; letter-spacing: 0.08em; }
+	#loader-text { font-size: 13px; color: #cfe6f2; max-width: 520px; line-height: 1.55; }
+
+	/* island29-style chrome: round menu button top-left, HUD hidden by default */
+	/* (No backdrop-filter anywhere on this chrome: blurring what lies behind a control means reading the 3D canvas
+	   back and filtering it again for every control, every frame — paid for in frame rate on a phone.) */
+	#menu-btn { position: fixed; top: 12px; left: 12px; z-index: 55; width: 42px; height: 42px; border-radius: 50%;
+		background: rgba(8, 18, 28, 0.78); color: #e8f2f8; border: 1px solid rgba(160, 200, 225, 0.35);
+		font-size: 19px; line-height: 1; cursor: pointer; }
+	#fps-counter { position: fixed; top: 16px; left: 64px; z-index: 57;
+		display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px;
+		background: rgba(8, 18, 28, 0.78); border: 1px solid rgba(160, 200, 225, 0.35);
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 600;
+		font-variant-numeric: tabular-nums; color: #e8f2f8; pointer-events: none; user-select: none; }
+	/* triangle-stats panel: toggled by the pill under the FPS counter, independent of the HUD menu */
+	#tri-btn { position: fixed; top: 60px; left: 64px; z-index: 57; height: 28px; padding: 0 12px; border-radius: 999px;
+		background: rgba(8, 18, 28, 0.78); color: #e8f2f8; border: 1px solid rgba(160, 200, 225, 0.35);
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+	#tri-btn.on { background: #2e7fb8; border-color: #57a8d8; color: #fff; }
+	#tri-panel { position: fixed; top: 96px; left: 12px; z-index: 58; width: 288px; max-height: calc(100vh - 200px);
+		display: flex; flex-direction: column; overflow: hidden;
+		background: rgba(8, 18, 28, 0.9); border: 1px solid rgba(160, 200, 225, 0.25); border-radius: 14px;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #dceef8; }
+	.tri-head { position: relative; flex: none; padding: 9px 12px 7px; border-bottom: 1px solid rgba(160, 200, 225, 0.18); }
+	.tri-title { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #8fb8cf; }
+	.tri-total { font-size: 17px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+	.tri-sub { font-size: 11px; color: #a8d4ef; margin-top: 1px; font-variant-numeric: tabular-nums; }
+	.tri-heavy { font-size: 11px; color: #fbbf24; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.tri-close { position: absolute; top: 7px; right: 8px; width: 26px; height: 26px; border-radius: 50%;
+		background: rgba(255,255,255,0.08); color: #dceef8; border: 1px solid rgba(160,200,225,0.2); font-size: 12px; cursor: pointer; }
+	.tri-list { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; padding: 2px 12px 8px; }
+	.tri-group { display: flex; justify-content: space-between; align-items: baseline; margin: 9px 0 2px;
+		font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #8fb8cf; }
+	.tri-gnums { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+	.tri-gnums b { color: #dceef8; font-weight: 600; }
+	.tri-gnums i { font-style: normal; color: #8fb8cf; margin-left: 7px; font-weight: 400; }
+	.tri-row { position: relative; display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; padding: 2px 0 3px; }
+	.tri-row .tri-name { color: #cfe6f2; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.tri-row .tri-nums { font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.tri-row .tri-nums b { font-weight: 600; }
+	.tri-row .tri-nums i { font-style: normal; color: #8fb8cf; margin-left: 7px; }
+	.tri-row .tri-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: rgba(255,255,255,0.07); }
+	.tri-row .tri-bar i { display: block; height: 100%; background: #57a8d8; }
+	.tri-row.hot .tri-name, .tri-row.hot .tri-nums b { color: #fbbf24; font-weight: 700; }
+	.tri-row.hot .tri-bar i { background: #f59e0b; }
+	.tri-foot { flex: none; padding: 6px 12px; border-top: 1px solid rgba(160, 200, 225, 0.18); font-size: 10px; line-height: 1.45; color: #87a9bd; }
+	#fps-counter .fps-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
+	#fps-counter.warn .fps-dot { background: #fbbf24; }
+	#fps-counter.low .fps-dot { background: #f87171; }
+	#hud { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+	#hud button { pointer-events: auto; }
+	.hud-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); }
+	.hud-modes { display: flex; gap: 6px; background: rgba(8, 18, 28, 0.78); border: 1px solid rgba(160, 200, 225, 0.22);
+		border-radius: 999px; padding: 5px; }
+	.hud-modes button { background: transparent; color: #dceef8; border: 0; border-radius: 999px; padding: 7px 18px;
+		font-size: 13.5px; font-weight: 600; cursor: pointer; }
+	.hud-modes button.on { background: #2e7fb8; color: #fff; }
+	.hud-side { position: absolute; top: 66px; left: 12px; width: 232px; max-height: calc(100vh - 84px); overflow-y: auto;
+		background: rgba(8, 18, 28, 0.88);
+		border: 1px solid rgba(160, 200, 225, 0.22); border-radius: 14px; padding: 10px 12px; pointer-events: auto; }
+	.hud-group-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #8fb8cf; margin-bottom: 5px; }
+	.hud-side .hud-group-label:not(:first-child) { margin-top: 13px; }
+	.hud-quality, .hud-presets, .hud-speed { display: flex; gap: 5px; }
+	.hud-quality button, .hud-presets button, .hud-speed button { flex: 1; background: rgba(255,255,255,0.07); color: #dceef8; border: 1px solid rgba(160,200,225,0.18);
+		border-radius: 8px; padding: 6px 2px; font-size: 12px; cursor: pointer; }
+	.hud-quality button.on, .hud-presets button.on, .hud-speed button.on { background: #2e7fb8; border-color: #57a8d8; color: #fff; }
+	.hud-quality button small { display: block; font-size: 10px; font-weight: 500; opacity: 0.8; letter-spacing: 0.04em; }
+	.hud-presets button, .hud-speed button { font-size: 11px; padding: 6px 1px; }
+	.hud-speed { margin-top: 5px; }
+	.hud-wide-btn { width: 100%; margin-top: 5px; background: rgba(255,255,255,0.07); color: #dceef8; border: 1px solid rgba(160,200,225,0.18);
+		border-radius: 8px; padding: 7px 2px; font-size: 12px; cursor: pointer; }
+	.hud-wide-btn.on { background: #2e7fb8; border-color: #57a8d8; color: #fff; }
+	.hud-wide-btn b { display: inline-block; margin-left: 7px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.14);
+		font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 1px; }
+	.hud-wide-btn.on b { background: rgba(255,255,255,0.26); }
+	.hud-slider { margin: 6px 0 2px; }
+	.hud-slider label { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: #cfe6f2; margin-bottom: 1px; }
+	.hud-slider .hud-val { color: #8fb8cf; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+	.hud-slider input[type="range"] { width: 100%; height: 26px; margin: 0; padding: 0; background: transparent; accent-color: #2e7fb8; cursor: pointer; pointer-events: auto; }
+	.hud-note { font-size: 11px; color: #a8d4ef; margin-top: 5px; }
+	.hud-note:empty { display: none; }
+	.hud-hint { font-size: 11px; color: #87a9bd; line-height: 1.55; margin-top: 10px; }
+
+	#hud-prompt { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 45;
+		background: rgba(8, 18, 28, 0.82); color: #eaf6ff; border: 1px solid rgba(160, 200, 225, 0.35); border-radius: 999px;
+		padding: 9px 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
+	#hud-gauge { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 45; display: flex; align-items: baseline; gap: 5px;
+		background: rgba(8, 18, 28, 0.78); border: 1px solid rgba(160, 200, 225, 0.25); border-radius: 999px; padding: 7px 16px; }
+	#hud-gauge strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+	#hud-gauge small { font-size: 11px; color: #9fc3d8; }
+	.hud-thr { position: relative; display: inline-block; width: 74px; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.14); margin-left: 8px; align-self: center; overflow: hidden; }
+	.hud-thr i { position: absolute; top: 0; height: 100%; background: #57a8d8; }
+	.hud-thr::after { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.5); }
+
+	/* play controls — never hidden with the HUD */
+	#joystick { position: fixed; left: 18px; bottom: 18px; z-index: 40; width: 112px; height: 112px; border-radius: 50%;
+		background: rgba(10, 22, 34, 0.35); border: 1.5px solid rgba(190, 220, 240, 0.35); touch-action: none; }
+	.joy-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
+		background: rgba(220, 240, 250, 0.4); border: 1.5px solid rgba(230, 245, 255, 0.6); transform: translate(-50%, -50%); pointer-events: none; }
+	#btn-run { position: fixed; right: 18px; bottom: 34px; z-index: 40; width: 62px; height: 62px; border-radius: 50%;
+		background: rgba(10, 22, 34, 0.4); color: #eaf6ff; border: 1.5px solid rgba(190, 220, 240, 0.4); font-size: 26px; cursor: pointer; touch-action: none; }
+	#btn-run.held { background: #2e7fb8; }
+	#boat-pads { position: fixed; inset: auto 0 18px 0; z-index: 40; display: flex; justify-content: space-between; padding: 0 18px; pointer-events: none; }
+	#boat-pads .pad-left, #boat-pads .pad-right { display: flex; gap: 10px; pointer-events: auto; }
+	#boat-pads button { width: 62px; height: 62px; border-radius: 50%; background: rgba(10, 22, 34, 0.4); color: #eaf6ff;
+		border: 1.5px solid rgba(190, 220, 240, 0.4); font-size: 22px; cursor: pointer; touch-action: none; }
+	#boat-pads button.held { background: #2e7fb8; }
+
+	/* the island's chrome was laid out with content-box sizing: keep it so under the app's reset */
+	#hud, #hud *, #menu-btn, #fps-counter, #fps-counter *, #tri-btn, #tri-panel, #tri-panel *, #joystick, #joystick *, #btn-run, #boat-pads, #boat-pads *, #hud-prompt, #hud-gauge, #loader, #loader * { box-sizing: content-box; }
+	/* the overlay (map, travel, dive) sits over the island's HUD and under its loader */
+	#root { position: fixed; inset: 0; z-index: 56; pointer-events: none; }
+</style>
+</head>
+<body>
+	<div id="app"></div>
+	<div id="loader">
+		<div class="brand">TIDEWATER</div>
+		<div class="tag">DRY BEDS · SEAKELP · ISLANDS</div>
+		<div id="loader-text">Starting…</div>
+	</div>
+	<div id="root"></div>
+	<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
